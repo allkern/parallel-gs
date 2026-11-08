@@ -4511,7 +4511,7 @@ ScanoutResult GSRenderer::vsync(const PrivRegisterState &priv, const VSyncInfo &
 			insert_label(cmd, "HDTV 720p", info.phase);
 		}
 
-		if (!is_interlaced && !double_strike && !force_deinterlace)
+		if (priv.smode2.INT && !is_interlaced && !force_deinterlace)
 		{
 			mode_height *= 2;
 			scan_offset_y *= 2;
