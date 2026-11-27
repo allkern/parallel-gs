@@ -172,6 +172,8 @@ struct VSyncInfo
 	// Especially relevant in no-overscan mode.
 	bool crtc_offsets;
 
+	bool fit_display_window;
+
 	// Use MAGH to deduce desired scanout resolution horizontally.
 	// Generally, analog video does not have a fixed horizontal resolution, so we're free to fudge it a bit.
 	// Avoids extra bi-linear blur for 512x448 games, but will interact funny with integer scaling for example.

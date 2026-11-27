@@ -4564,6 +4564,40 @@ ScanoutResult GSRenderer::vsync(const PrivRegisterState &priv, const VSyncInfo &
 		return {};
 	}
 
+	if (info.fit_display_window && (priv.pmode.EN1 || priv.pmode.EN2))
+	{
+		int x0 = INT32_MAX, y0 = INT32_MAX, x1 = INT32_MIN, y1 = INT32_MIN;
+
+		const auto add_window = [&](const DISPLAYBits &display) {
+			int x = int(display.DX + clock_divider / 2) / int(clock_divider);
+			int y = int(display.DY) >> int(is_interlaced);
+			int w = int(display.DW + 1) / int(clock_divider);
+			int h = int(display.DH + 1 + int(is_interlaced)) >> int(is_interlaced);
+
+			if (!is_interlaced)
+				h = (h + 1) & ~1;
+
+			x0 = std::min(x0, x);
+			y0 = std::min(y0, y);
+			x1 = std::max(x1, x + w);
+			y1 = std::max(y1, y + h);
+		};
+
+		if (priv.pmode.EN1)
+			add_window(priv.display1);
+		if (priv.pmode.EN2)
+			add_window(priv.display2);
+
+		if (x1 > x0 && y1 > y0)
+		{
+			scan_offset_x = x0;
+			scan_offset_y = y0;
+			mode_width = uint32_t(x1 - x0);
+			mode_height = uint32_t(y1 - y0);
+			insert_label(cmd, "Display window %u x %u", mode_width, mode_height);
+		}
+	}
+
 	// It's possible the input had higher resolution.
 	// Make a fake mode in this case that has more lines to compensate.
 	if (promoted1)

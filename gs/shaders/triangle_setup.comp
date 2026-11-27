@@ -668,6 +668,13 @@ void main_inner(uint index)
         // Since we snap down to the minimum value either way.
         if (half_texel_offset && no_effective_interpolation)
             primitive_attr.data[index].tex &= ~TEX_SAMPLER_MAG_LINEAR_BIT;
+
+        int uv_span_y = abs(int(attr1.uv.y) - int(attr0.uv.y));
+
+        if (uv_span_y > 2 * dist.y + PGS_SUBPIXELS)
+        {
+            primitive_attr.data[index].tex |= TEX_SNAP_NATIVE_ROWS_BIT;
+        }
     }
 
     // We don't overwrite all active bits in the render pass. This is not an opaque primitive after all.

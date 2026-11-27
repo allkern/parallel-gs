@@ -853,8 +853,12 @@ ShadeResultEarly shade_early(uint primitive_index)
 	if (SUPER_SAMPLE && (prim_state & SNAP_RASTER_BIT) != 0)
 	{
 		raster_fb_pixel = tile.fb_pixel & registers.snap_raster_mask;
-		if (HAS_TEXTURE_ARRAY && SUPER_SAMPLE && (primitive_attr.data[primitive_index].tex & TEX_SAMPLE_MAPPING_BIT) != 0)
+		uint snap_tex = primitive_attr.data[primitive_index].tex;
+		if ((snap_tex & TEX_SNAP_NATIVE_ROWS_BIT) != 0 ||
+		    (HAS_TEXTURE_ARRAY && SUPER_SAMPLE && (snap_tex & TEX_SAMPLE_MAPPING_BIT) != 0))
+		{
 			raster_fb_pixel.y = tile.fb_pixel.y & registers.snap_raster_mask.x;
+		}
 	}
 	else
 		raster_fb_pixel = tile.fb_pixel;
