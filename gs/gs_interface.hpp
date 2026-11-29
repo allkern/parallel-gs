@@ -78,7 +78,7 @@ struct PrivRegisterState
 			alignas(16) SMODE1Bits smode1;
 			alignas(16) SMODE2Bits smode2;
 			alignas(16) DummyBits srfsh;
-			alignas(16) DummyBits synch1;
+			alignas(16) SYNCH1Bits synch1;
 			alignas(16) DummyBits synch2;
 			alignas(16) SYNCVBits syncv;
 			alignas(16) DISPFBBits dispfb1;

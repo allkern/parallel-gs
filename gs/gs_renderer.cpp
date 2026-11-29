@@ -4429,7 +4429,28 @@ ScanoutResult GSRenderer::vsync(const PrivRegisterState &priv, const VSyncInfo &
 	uint32_t mode_width = 0;
 	uint32_t mode_height = 0;
 
-	if ((priv.smode1.CMOD == SMODE1Bits::CMOD_NTSC ||
+	if (priv.smode1.CMOD == SMODE1Bits::CMOD_PROGRESSIVE && !priv.smode2.INT &&
+	    priv.smode1.LC == SMODE1Bits::LC_ANALOG && priv.syncv.VDP > 480)
+	{
+		if (overscan)
+		{
+			mode_width = 720;
+			mode_height = 584;
+			scan_offset_x = 132;
+			scan_offset_y = 40;
+		}
+		else
+		{
+			mode_width = 640;
+			mode_height = 512;
+			scan_offset_x = 172;
+			scan_offset_y = 75;
+		}
+
+		clock_divider = SMODE1Bits::CLOCK_DIVIDER_COMPONENT;
+		insert_label(cmd, "576p");
+	}
+	else if ((priv.smode1.CMOD == SMODE1Bits::CMOD_NTSC ||
 	     (priv.smode1.CMOD == SMODE1Bits::CMOD_PROGRESSIVE && !priv.smode2.INT)) &&
 	    priv.smode1.LC == SMODE1Bits::LC_ANALOG)
 	{
@@ -4546,7 +4567,7 @@ ScanoutResult GSRenderer::vsync(const PrivRegisterState &priv, const VSyncInfo &
 		insert_label(cmd, "VGA 640x480");
 		clock_divider = SMODE1Bits::CLOCK_DIVIDER_COMPONENT;
 	}
-	else if (priv.smode1.LC == SMODE1Bits::LC_UNKNOWN_29)
+	else if (priv.smode1.LC == SMODE1Bits::LC_UNKNOWN_29 && priv.smode1.SPML == SMODE1Bits::CLOCK_DIVIDER_COMPOSITE)
 	{
 		// A random dump used this and I have no idea ...
 		mode_width = 640;
@@ -4556,9 +4577,18 @@ ScanoutResult GSRenderer::vsync(const PrivRegisterState &priv, const VSyncInfo &
 		insert_label(cmd, "Weird undocumented 640x480");
 		clock_divider = SMODE1Bits::CLOCK_DIVIDER_COMPOSITE;
 	}
+	else if (priv.smode1.CMOD == SMODE1Bits::CMOD_PROGRESSIVE && priv.syncv.VDP)
+	{
+		mode_height = priv.syncv.VDP;
+		mode_width = mode_height == 1024 ? 1280 : mode_height * 4 / 3;
+		clock_divider = std::max<uint32_t>(priv.smode1.SPML, 1);
+		scan_offset_x = int(priv.synch1.HS + priv.synch1.HBP) / int(clock_divider);
+		scan_offset_y = int(priv.syncv.VS + priv.syncv.VBP) - 1;
+		insert_label(cmd, "VESA %u x %u", mode_width, mode_height);
+	}
 	else
 	{
-		LOGW("Unknown video format.\n");
+		LOGW("Unknown video format. cmod=%d lc=%d\n", priv.smode1.CMOD, priv.smode1.LC);
 		cmd.end_region();
 		flush_submit(0);
 		return {};
