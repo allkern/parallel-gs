@@ -4654,23 +4654,8 @@ ScanoutResult GSInterface::vsync(const VSyncInfo &info_)
 
 	const Vulkan::Image *promoted1 = nullptr;
 	const Vulkan::Image *promoted2 = nullptr;
-	if (priv_registers.pmode.EN1)
-	{
-		auto *promoted = find_promoted_backbuffer(priv_registers.dispfb1.FBP);
-		promoted1 = promoted ? promoted->img.get() : nullptr;
-	}
 
-	if (priv_registers.pmode.EN2)
-	{
-		auto *promoted = find_promoted_backbuffer(priv_registers.dispfb2.FBP);
-		promoted2 = promoted ? promoted->img.get() : nullptr;
-	}
-
-	// If the promoted buffer looks like it was downsampled from a full frame, we can patch away FFMD
-	// and avoid unnecessary deinterlacing, also avoids doing field-adaptive rendering by mistake,
-	// since the game is clearly not actually field rendered.
-	if ((promoted1 && promoted1->get_height() > 350) ||
-	    (promoted2 && promoted2->get_height() > 350))
+	if (find_scanout_promotions(promoted1, promoted2))
 	{
 		priv_registers.smode2.FFMD = 0;
 	}
@@ -4703,6 +4688,56 @@ ScanoutResult GSInterface::vsync(const VSyncInfo &info_)
 	// Restore FFMD state.
 	priv_registers.smode2.FFMD = ffmd;
 	return result;
+}
+
+bool GSInterface::find_scanout_promotions(const Vulkan::Image *&promoted1, const Vulkan::Image *&promoted2)
+{
+	promoted1 = nullptr;
+	promoted2 = nullptr;
+
+	if (priv_registers.pmode.EN1)
+	{
+		auto *promoted = find_promoted_backbuffer(priv_registers.dispfb1.FBP);
+
+		promoted1 = promoted ? promoted->img.get() : nullptr;
+	}
+
+	if (priv_registers.pmode.EN2)
+	{
+		auto *promoted = find_promoted_backbuffer(priv_registers.dispfb2.FBP);
+
+		promoted2 = promoted ? promoted->img.get() : nullptr;
+	}
+
+	return (promoted1 && promoted1->get_height() > 350) ||
+	       (promoted2 && promoted2->get_height() > 350);
+}
+
+void GSInterface::latch_scanout(const VSyncInfo &info_, uint64_t field, uint32_t beam_line)
+{
+	auto info = info_;
+	auto ffmd = priv_registers.smode2.FFMD;
+
+	if (state_tracker.has_complex_scanmsk_timeout)
+	{
+		info.force_progressive = false;
+	}
+
+	flush();
+
+	const Vulkan::Image *promoted1 = nullptr;
+	const Vulkan::Image *promoted2 = nullptr;
+
+	if (find_scanout_promotions(promoted1, promoted2))
+	{
+		priv_registers.smode2.FFMD = 0;
+	}
+
+	renderer.latch_scanout(priv_registers, info,
+	                       sampling_rate_x_log2, sampling_rate_y_log2,
+	                       promoted1, promoted2, field, beam_line);
+
+	priv_registers.smode2.FFMD = ffmd;
 }
 
 bool GSInterface::vsync_can_skip(const VSyncInfo &info) const

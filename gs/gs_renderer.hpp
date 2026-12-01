@@ -316,6 +316,10 @@ public:
 	ScanoutResult vsync(const PrivRegisterState &priv, const VSyncInfo &info,
 	                    uint32_t sampling_rate_x_log2, uint32_t sampling_rate_y_log2,
 	                    const Vulkan::Image *promoted1, const Vulkan::Image *promoted2);
+	void latch_scanout(const PrivRegisterState &priv, const VSyncInfo &info,
+	                   uint32_t sampling_rate_x_log2, uint32_t sampling_rate_y_log2,
+	                   const Vulkan::Image *promoted1, const Vulkan::Image *promoted2,
+	                   uint64_t field, uint32_t beam_line);
 	bool vsync_can_skip(const PrivRegisterState &priv, const VSyncInfo &info) const;
 
 	static TexRect compute_effective_texture_rect(const TextureDescriptor &desc);
@@ -517,11 +521,71 @@ private:
 
 	void sample_crtc_circuit(Vulkan::CommandBuffer &cmd, const Vulkan::Image &img,
 	                         const DISPFBBits &dispfb, const SamplingRect &rect, uint32_t super_samples,
-	                         uint32_t scanout_scale_log2, const Vulkan::Image *promoted);
+	                         uint32_t scanout_scale_log2, const Vulkan::Image *promoted,
+	                         uint32_t row_begin, uint32_t row_end);
 
 	static SamplingRect compute_circuit_rect(const PrivRegisterState &priv, uint32_t phase,
 	                                         const DISPLAYBits &display, bool force_progressive,
 	                                         const Vulkan::Image *promoted);
+
+	struct ScanoutSetup
+	{
+		bool valid;
+		bool high_resolution_scanout;
+		bool field_aware_rendering;
+		bool is_interlaced;
+		bool force_deinterlace;
+		bool alternative_sampling;
+		bool double_strike;
+		uint32_t super_samples;
+		uint32_t scanout_scale_log2;
+		uint32_t phase;
+		uint32_t clock_divider;
+		int scan_offset_x;
+		int scan_offset_y;
+		uint32_t mode_width;
+		uint32_t mode_height;
+		bool EN1;
+		bool EN2;
+		uint32_t MMOD;
+		uint32_t ALP;
+		uint32_t SLBG;
+		const Vulkan::Image *promoted1;
+		const Vulkan::Image *promoted2;
+	};
+
+	ScanoutSetup setup_scanout(const PrivRegisterState &priv, const VSyncInfo &info,
+	                           uint32_t sampling_rate_x_log2, uint32_t sampling_rate_y_log2,
+	                           const Vulkan::Image *promoted1, const Vulkan::Image *promoted2,
+	                           Vulkan::CommandBuffer *cmd);
+
+	struct ScanoutLatch
+	{
+		Vulkan::ImageHandle image;
+		uint64_t field;
+		DISPFBBits dispfb;
+		DISPLAYBits display;
+		SamplingRect rect;
+		uint32_t super_samples;
+		uint32_t scanout_scale_log2;
+		uint32_t rows;
+	};
+
+	ScanoutLatch scanout_latches[2];
+
+	static bool scanout_latch_matches(const ScanoutLatch &latch, const DISPFBBits &dispfb,
+	                                  const DISPLAYBits &display, const SamplingRect &rect,
+	                                  uint32_t super_samples, uint32_t scanout_scale_log2);
+
+	static uint32_t compute_latched_rows(const PrivRegisterState &priv, const ScanoutSetup &setup,
+	                                     const DISPLAYBits &display, const SamplingRect &rect,
+	                                     uint32_t beam_line);
+
+	Vulkan::ImageHandle acquire_circuit(Vulkan::CommandBuffer &cmd, uint32_t index,
+	                                    const Vulkan::ImageCreateInfo &image_info,
+	                                    const DISPFBBits &dispfb, const DISPLAYBits &display,
+	                                    const SamplingRect &rect, const ScanoutSetup &setup,
+	                                    const Vulkan::Image *promoted, uint64_t field);
 
 	void copy_blocks(Vulkan::CommandBuffer &cmd, const Vulkan::Buffer &dst, const Vulkan::Buffer &src,
 	                 const uint32_t *page_indices, uint32_t num_indices, bool invalidate_super_sampling,

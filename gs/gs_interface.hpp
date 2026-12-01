@@ -200,6 +200,8 @@ struct VSyncInfo
 	// If using interlaced, defer any attempt to deinterlace and just return the raw output as-is with phase information.
 	// User is responsible for deinterlacing in whatever way is appropriate.
 	bool skip_deinterlace;
+
+	uint64_t latch_field;
 };
 
 struct GSOptions
@@ -306,6 +308,7 @@ public:
 
 	ScanoutResult vsync(const VSyncInfo &info);
 	bool vsync_can_skip(const VSyncInfo &info) const;
+	void latch_scanout(const VSyncInfo &info, uint64_t field, uint32_t beam_line);
 
 	FlushStats consume_flush_stats();
 	double get_accumulated_timestamps(TimestampType type) const;
@@ -636,6 +639,7 @@ private:
 	void promote_render_pass_to_backbuffer(const RenderPass &rp);
 	void register_backbuffer_promotion_fbp(uint32_t fbp);
 	PromotedBackbuffer *find_promoted_backbuffer(uint32_t fbp);
+	bool find_scanout_promotions(const Vulkan::Image *&promoted1, const Vulkan::Image *&promoted2);
 	void invalidate_promoted_backbuffer(uint32_t fbp);
 
 	SignalInterface *signal_interface = nullptr;
